@@ -62,7 +62,7 @@ function PublicPage({ children }) {
 }
 
 function Sidebar() {
-  const { isAuthenticated, logout, user } = useAuth();
+  const { user } = useAuth();
   const location = useLocation();
 
 
@@ -101,6 +101,7 @@ function Sidebar() {
       { path: '/user-dashboard', label: 'Dashboard' },
       { path: '/public-home', label: 'Home' },
       { path: '/track-requests', label: 'Track Requests' },
+      { path: '/user-accounts', label: 'Account' },
       { path: '/submit-request', label: '+ Submit Request' }
     ];
   };
@@ -177,19 +178,23 @@ function RoleBasedDashboard() {
     if (role === 'user') {
       navigate('/public-home', { replace: true });
     }
-    // Admin and staff stay on /home
-    else if (role === 'staff') {
+    // Staff (incl. "maintenance staff") go to their task list; admins stay on /home
+    else if (role.includes('staff')) {
       navigate('/dashboard', { replace: true });
     }
   }, [user, navigate]);
-  
+
+  const role = user?.role?.toLowerCase().trim() || 'user';
+  if (role !== 'admin' && role !== 'administrator') {
+    return null; // redirecting; don't flash (or fetch) the admin dashboard
+  }
   return <AdminDashboard />;
 }
 
 function AppContent() {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
-  const hideSidebarRoutes = ['/', '/landing', '/login', '/register'];
+  const hideSidebarRoutes = ['/', '/landing', '/auth', '/login', '/register'];
   const shouldShowSidebar =
   isAuthenticated && !hideSidebarRoutes.includes(location.pathname);
 
@@ -216,6 +221,10 @@ function AppContent() {
                 <AuthPage />
               </PublicRoute>
             }
+          />
+          <Route
+            path="/login"
+            element={<Navigate to="/auth" replace />}
           />
           <Route
             path="/register"
@@ -367,7 +376,7 @@ function AppContent() {
           <Route
             path="/maintenance/staffers"
             element={
-              <PrivateRoute>
+              <PrivateRoute allowedRoles={['admin', 'administrator']}>
                 <StaffersPage />
               </PrivateRoute>
             }
@@ -375,7 +384,7 @@ function AppContent() {
           <Route
             path="/maintenance/complaints"
             element={
-              <PrivateRoute>
+              <PrivateRoute allowedRoles={['staff', 'maintenance staff', 'admin', 'administrator']}>
                 <ComplaintsPage />
               </PrivateRoute>
             }

@@ -26,7 +26,7 @@ export default function TrackRequest() {
       
       if (!token) {
         setError('Please log in to view your requests.');
-        window.location.href = '/login';
+        window.location.href = '/auth';
         return;
       }
 
@@ -37,20 +37,15 @@ export default function TrackRequest() {
       
       const requestsData = Array.isArray(response.data) ? response.data : response.data.results || [];
 
-      // Debug: Log first request to see structure
-      if (requestsData.length > 0) {
-        console.log('First request structure:', requestsData[0]);
-        console.log('Building:', requestsData[0].building);
-        console.log('Floor:', requestsData[0].floor);
-        console.log('Room:', requestsData[0].room);
-      }
-
       const requesterName = userData.first_name && userData.last_name
         ? `${userData.first_name} ${userData.last_name}`.toLowerCase().trim()
         : userData.username?.toLowerCase() || '';
+      const currentUserId = userData.id;
           
       const userRequests = requestsData.filter(
-        req => req.requester_name?.toLowerCase() === requesterName
+        req => (currentUserId && req.created_by === currentUserId) ||
+               req.requester_name?.toLowerCase().trim() === requesterName ||
+               req.requester_name?.toLowerCase().trim() === userData.username?.toLowerCase()
       );
 
       setRequests(userRequests);
@@ -67,7 +62,7 @@ export default function TrackRequest() {
         localStorage.removeItem('access_token');
         localStorage.removeItem('user');
         setTimeout(() => {
-          window.location.href = '/login';
+          window.location.href = '/auth';
         }, 2000);
       } else if (err.response?.status === 403) {
         setError('You do not have permission to view these requests.');
@@ -86,7 +81,7 @@ export default function TrackRequest() {
   };
 
   const getStatusStep = (status) => {
-    const steps = { 'pending': 0, 'in_progress': 1, 'completed': 2 };
+    const steps = { 'pending': 0, 'approved': 0, 'rejected': 0, 'in_progress': 1, 'completed': 2 };
     return steps[status] || 0;
   };
 
@@ -358,12 +353,28 @@ export default function TrackRequest() {
                     </div>
 
                     {/* Status-specific content */}
-                    {selectedRequest.status === 'pending' && (
+                    {(selectedRequest.status === 'pending' || selectedRequest.status === 'approved' || selectedRequest.status === 'rejected') && (
                       <div className="space-y-6">
-                        <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded">
-                          <p className="text-yellow-800 font-medium">Your request is pending assignment</p>
-                          <p className="text-yellow-700 text-sm mt-1">A staff member will be assigned soon</p>
-                        </div>
+                        {selectedRequest.status === 'pending' && (
+                          <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded">
+                            <p className="text-yellow-800 font-medium">Your request is pending approval and assignment</p>
+                            <p className="text-yellow-700 text-sm mt-1">An administrator will review and assign a staff member soon</p>
+                          </div>
+                        )}
+                        {selectedRequest.status === 'approved' && (
+                          <div className="bg-green-50 border-l-4 border-green-400 p-4 rounded">
+                            <p className="text-green-800 font-medium">Your request has been approved</p>
+                            <p className="text-green-700 text-sm mt-1">Waiting for a maintenance staff member to begin work</p>
+                          </div>
+                        )}
+                        {selectedRequest.status === 'rejected' && (
+                          <div className="bg-red-50 border-l-4 border-red-400 p-4 rounded">
+                            <p className="text-red-800 font-medium">Your request was rejected</p>
+                            {selectedRequest.rejection_reason && (
+                              <p className="text-red-700 text-sm mt-1">Reason: {selectedRequest.rejection_reason}</p>
+                            )}
+                          </div>
+                        )}
 
                         <div className="grid grid-cols-2 gap-4">
                           <div className="flex items-start space-x-3">

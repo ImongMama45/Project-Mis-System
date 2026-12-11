@@ -1,13 +1,23 @@
 import { useState, useEffect } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, User, Mail, Phone, Briefcase } from 'lucide-react';
-import {Link}from 'react-router-dom';
+import { Calendar, ChevronLeft, ChevronRight, User, Mail, Phone, Briefcase, Lock, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import Header from '../components/Header';
+import Footer from '../components/Footer.jsx';
+import api from '../api/axios';
 
 export default function UserAccountSettingsDashboard() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passwordData, setPasswordData] = useState({
+    current_password: '',
+    new_password: '',
+    confirm_password: ''
+  });
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordLoading, setPasswordLoading] = useState(false);
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
@@ -46,19 +56,8 @@ export default function UserAccountSettingsDashboard() {
         return;
       }
 
-      const response = await fetch('http://localhost:8000/api/accounts/profile/', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch profile');
-      }
-
-      const data = await response.json();
+      const response = await api.get('/accounts/profile/');
+      const data = response.data;
       setProfile(data);
       
       // Initialize form data
@@ -98,27 +97,14 @@ export default function UserAccountSettingsDashboard() {
       // Get staff profile ID from the current profile
       const staffProfileId = profile.staff_profile?.id || profile.id;
 
-      const response = await fetch(`http://localhost:8000/api/accounts/staff-management/${staffProfileId}/`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: profile.username,
-          first_name: formData.first_name,
-          last_name: formData.last_name,
-          email: formData.email,
-          contact_number: formData.contact_number,
-          role: profile.role || profile.staff_profile?.role
-        }),
+      await api.put(`/accounts/staff-management/${staffProfileId}/`, {
+        username: profile.username,
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        email: formData.email,
+        contact_number: formData.contact_number,
+        role: profile.role || profile.staff_profile?.role
       });
-
-      if (!response.ok) {
-        throw new Error('Failed to update profile');
-      }
-
-      const updatedData = await response.json();
       
       // Refresh profile data
       await fetchProfile();
@@ -129,6 +115,37 @@ export default function UserAccountSettingsDashboard() {
       setError(err.message);
       console.error('Error updating profile:', err);
       alert('Failed to update profile: ' + err.message);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    setPasswordError('');
+    if (!passwordData.current_password || !passwordData.new_password || !passwordData.confirm_password) {
+      setPasswordError('All fields are required');
+      return;
+    }
+    if (passwordData.new_password.length < 8) {
+      setPasswordError('New password must be at least 8 characters long');
+      return;
+    }
+    if (passwordData.new_password !== passwordData.confirm_password) {
+      setPasswordError('New passwords do not match');
+      return;
+    }
+    try {
+      setPasswordLoading(true);
+      await api.post('/accounts/change-password/', {
+        old_password: passwordData.current_password,
+        new_password: passwordData.new_password,
+        new_password_confirm: passwordData.confirm_password
+      });
+      alert('Password changed successfully!');
+      setShowPasswordModal(false);
+      setPasswordData({ current_password: '', new_password: '', confirm_password: '' });
+    } catch (err) {
+      setPasswordError(err.response?.data?.error || 'Failed to change password.');
+    } finally {
+      setPasswordLoading(false);
     }
   };
 
@@ -301,7 +318,11 @@ export default function UserAccountSettingsDashboard() {
                     >
                       EDIT PROFILE
                     </button>
-                    <button className="px-6 py-2 bg-slate-800 text-white rounded hover:bg-slate-700 transition-colors">
+                    <button
+                      onClick={() => setShowPasswordModal(true)}
+                      className="px-6 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 transition-colors flex items-center gap-2"
+                    >
+                      <Lock size={16} />
                       CHANGE PASSWORD
                     </button>
                   </>
@@ -422,6 +443,69 @@ export default function UserAccountSettingsDashboard() {
         </div>
       </div>
     </div>
+
+    {showPasswordModal && (
+      <div
+        className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 p-4"
+        onClick={() => setShowPasswordModal(false)}
+      >
+        <div
+          className="bg-white rounded-2xl w-full max-w-md p-8 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-2xl font-bold text-gray-800">Change Password</h3>
+            <button onClick={() => setShowPasswordModal(false)} className="text-gray-400 hover:text-gray-600">
+              <X size={24} />
+            </button>
+          </div>
+          {passwordError && (
+            <div className="mb-4 bg-red-50 text-red-600 p-3 rounded-lg border border-red-200 text-sm">
+              {passwordError}
+            </div>
+          )}
+          <div className="space-y-4">
+            <input
+              type="password"
+              placeholder="Current Password"
+              value={passwordData.current_password}
+              onChange={(e) => setPasswordData({ ...passwordData, current_password: e.target.value })}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+            />
+            <input
+              type="password"
+              placeholder="New Password (min 8 chars)"
+              value={passwordData.new_password}
+              onChange={(e) => setPasswordData({ ...passwordData, new_password: e.target.value })}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+            />
+            <input
+              type="password"
+              placeholder="Confirm New Password"
+              value={passwordData.confirm_password}
+              onChange={(e) => setPasswordData({ ...passwordData, confirm_password: e.target.value })}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+            />
+            <div className="flex gap-3 pt-2">
+              <button
+                onClick={handleChangePassword}
+                disabled={passwordLoading}
+                className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-lg font-semibold"
+              >
+                {passwordLoading ? 'Changing...' : 'Change Password'}
+              </button>
+              <button
+                onClick={() => setShowPasswordModal(false)}
+                className="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-3 rounded-lg font-semibold"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+    <Footer />
     </>
   );
 }

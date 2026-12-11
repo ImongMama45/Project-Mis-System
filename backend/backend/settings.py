@@ -49,7 +49,6 @@ INSTALLED_APPS = [
     'calendar_system',
     "notifications",
     'corsheaders',
-    'media',
     'django_filters'
 ]
 

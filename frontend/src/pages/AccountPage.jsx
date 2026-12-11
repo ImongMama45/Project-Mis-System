@@ -145,7 +145,7 @@ export default function AccountSettingsDashboard() {
 
   const fetchSchedules = async () => {
     try {
-      const response = await api.get('/maintenance/schedules/');
+      const response = await api.get('/calendar/calendar/');
       const data = response.data;
       
       let schedulesArray = [];
@@ -156,11 +156,11 @@ export default function AccountSettingsDashboard() {
       }
 
       const mySchedules = schedulesArray.filter(schedule => {
-        const assignedToId = typeof schedule.assigned_to === 'object' 
-          ? schedule.assigned_to?.id 
-          : schedule.assigned_to;
+        const assignedToId = typeof schedule.assigned_staff === 'object' 
+          ? schedule.assigned_staff?.id 
+          : (schedule.assigned_staff || schedule.request_details?.assigned_to);
         
-        if (assignedToId !== userId) return false;
+        if (assignedToId && assignedToId !== userId) return false;
         
         const scheduleDate = new Date(schedule.schedule_date);
         const today = new Date();

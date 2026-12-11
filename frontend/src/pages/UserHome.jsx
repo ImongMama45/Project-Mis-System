@@ -17,21 +17,22 @@ import Footer from '../components/Footer.jsx'
 
 function UserHome() {
   const [recentRequests, setRecentRequests] = useState([]);
+  const [activeRequestsCount, setActiveRequestsCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
 
   useEffect(() => {
-  const userData = JSON.parse(localStorage.getItem('user') || '{}');
-  
-  const requesterName = userData.first_name && userData.last_name
-    ? `${userData.first_name} ${userData.last_name}`.toLowerCase().trim()
-    : userData.username?.toLowerCase() || '';
+    const userData = JSON.parse(localStorage.getItem('user') || '{}');
+    
+    const requesterName = userData.first_name && userData.last_name
+      ? `${userData.first_name} ${userData.last_name}`.toLowerCase().trim()
+      : userData.username?.toLowerCase() || '';
 
-  setUser(userData);
-  fetchRecentRequests(requesterName);
-}, []);
+    setUser(userData);
+    fetchRecentRequests(requesterName, userData);
+  }, []);
 
-  const fetchRecentRequests = async (requesterName) => {
+  const fetchRecentRequests = async (requesterName, userData = {}) => {
     try {
       setLoading(true);
       const response = await api.get('/maintenance/requests/');
@@ -40,11 +41,18 @@ function UserHome() {
         ? response.data 
         : response.data.results || [];
       
-      const userRequests = allRequests
-        .filter(req => req.requester_name?.toLowerCase().trim() === requesterName)
-        .slice(0, 3);
+      const currentUserId = userData?.id;
+      const myRequests = allRequests.filter(
+        req => (currentUserId && req.created_by === currentUserId) ||
+               req.requester_name?.toLowerCase().trim() === requesterName ||
+               req.requester_name?.toLowerCase().trim() === userData?.username?.toLowerCase()
+      );
+      const activeCount = myRequests.filter(
+        req => req.status !== 'completed' && req.status !== 'rejected'
+      ).length;
       
-      setRecentRequests(userRequests);
+      setRecentRequests(myRequests.slice(0, 3));
+      setActiveRequestsCount(activeCount);
     } catch (error) {
       console.error('Error fetching recent requests:', error);
       setRecentRequests([]);
@@ -77,6 +85,18 @@ function UserHome() {
         text: 'text-green-800',
         border: 'border-green-300',
         icon: CheckCircle
+      },
+      approved: {
+        bg: 'bg-emerald-100',
+        text: 'text-emerald-800',
+        border: 'border-emerald-300',
+        icon: CheckCircle
+      },
+      rejected: {
+        bg: 'bg-red-100',
+        text: 'text-red-800',
+        border: 'border-red-300',
+        icon: AlertCircle
       }
     };
     return badges[status] || badges.pending;
@@ -107,7 +127,7 @@ function UserHome() {
             <div className="flex-shrink-0">
               <div className="bg-white/10 backdrop-blur-md rounded-2xl p-8 border border-white/20 shadow-2xl">
                 <div className="text-center">
-                  <div className="text-5xl font-bold mb-2">{recentRequests.length}</div>
+                  <div className="text-5xl font-bold mb-2">{activeRequestsCount}</div>
                   <div className="text-blue-100">Active Requests</div>
                 </div>
               </div>

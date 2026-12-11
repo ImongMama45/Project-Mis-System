@@ -15,7 +15,7 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const token = localStorage.getItem('access_token');
     const savedUser = localStorage.getItem('user');
-    
+
     if (token && savedUser) {
       setIsAuthenticated(true);
       setUser(JSON.parse(savedUser));
@@ -26,7 +26,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (username, password) => {
     try {
       console.log('Attempting login for:', username);
-      
+
       const response = await fetch(`${API_BASE_URL}/api/accounts/login/`, {
         method: 'POST',
         headers: {
@@ -40,7 +40,7 @@ export const AuthProvider = ({ children }) => {
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         console.error('Login failed:', errorData);
-        
+
         // Format error messages nicely
         let errorMessage = '';
         if (errorData.detail) {
@@ -56,13 +56,13 @@ export const AuthProvider = ({ children }) => {
         } else {
           errorMessage = 'Invalid credentials';
         }
-        
+
         throw new Error(errorMessage);
       }
 
       const data = await response.json();
       console.log('Login tokens received:', { hasAccess: !!data.access, hasRefresh: !!data.refresh });
-      
+
       // Store tokens
       localStorage.setItem('access_token', data.access);
       localStorage.setItem('refresh_token', data.refresh);
@@ -81,7 +81,7 @@ export const AuthProvider = ({ children }) => {
       if (userResponse.ok) {
         const userData = await userResponse.json();
         console.log('Fetched user profile:', userData);
-        
+
         // Extract role - check multiple possible locations
         let role = 'staff'; // default
         if (userData.role) {
@@ -89,10 +89,10 @@ export const AuthProvider = ({ children }) => {
         } else if (userData.staff_profile && userData.staff_profile.role) {
           role = userData.staff_profile.role;
         }
-        
+
         // Normalize role to lowercase for consistent comparison
         role = role.toLowerCase().trim();
-        
+
         const userInfo = {
           id: userData.id,
           username: userData.username,
@@ -101,12 +101,12 @@ export const AuthProvider = ({ children }) => {
           first_name: userData.first_name,
           last_name: userData.last_name,
         };
-        
+
         console.log('Storing user info:', userInfo);
         localStorage.setItem('user', JSON.stringify(userInfo));
         setUser(userInfo);
         setIsAuthenticated(true);
-        
+
         return { success: true };
       } else {
         const errorText = await userResponse.text();
@@ -126,7 +126,7 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       console.log('Sending registration data:', userData);
-      
+
       const response = await fetch(`${API_BASE_URL}/api/accounts/register/`, {
         method: 'POST',
         headers: {
@@ -140,7 +140,7 @@ export const AuthProvider = ({ children }) => {
       if (!response.ok) {
         const errorData = await response.json();
         console.error('Registration error data:', errorData);
-        
+
         // Format error messages nicely
         let errorMessage = 'Registration failed: ';
         if (typeof errorData === 'object') {
@@ -150,13 +150,13 @@ export const AuthProvider = ({ children }) => {
         } else {
           errorMessage += errorData.message || JSON.stringify(errorData);
         }
-        
+
         throw new Error(errorMessage);
       }
 
       const responseData = await response.json();
       console.log('Registration successful:', responseData);
-      
+
       return { success: true };
     } catch (error) {
       console.error('Registration error:', error);
@@ -170,7 +170,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('user');
     setIsAuthenticated(false);
     setUser(null);
-    navigate('/login');
+    navigate('/auth');
   };
 
   const refreshToken = async () => {

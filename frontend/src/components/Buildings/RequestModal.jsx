@@ -57,10 +57,10 @@ const RequestModal = ({
           </div>
           
           <div>
-            <label className="block text-sm font-medium mb-2 text-gray-700">Title *</label>
+            <label className="block text-sm font-medium mb-2 text-gray-700">Title (Optional)</label>
             <input
               type="text"
-              value={newRequest.title}
+              value={newRequest.title || ''}
               onChange={(e) => setNewRequest({...newRequest, title: e.target.value})}
               className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               placeholder="e.g., AC Repair, Light Replacement"
@@ -69,9 +69,9 @@ const RequestModal = ({
           </div>
           
           <div>
-            <label className="block text-sm font-medium mb-2 text-gray-700">Description</label>
+            <label className="block text-sm font-medium mb-2 text-gray-700">Description *</label>
             <textarea
-              value={newRequest.description}
+              value={newRequest.description || ''}
               onChange={(e) => setNewRequest({...newRequest, description: e.target.value})}
               className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent h-32"
               placeholder="Describe the issue in detail..."
@@ -82,7 +82,7 @@ const RequestModal = ({
           <div>
             <label className="block text-sm font-medium mb-2 text-gray-700">Priority</label>
             <select
-              value={newRequest.priority}
+              value={newRequest.priority || 'medium'}
               onChange={(e) => setNewRequest({...newRequest, priority: e.target.value})}
               className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               disabled={isSubmitting}
@@ -104,7 +104,7 @@ const RequestModal = ({
           </button>
           <button
             onClick={onSubmit}
-            disabled={!newRequest.title.trim() || isSubmitting}
+            disabled={!(newRequest.description || '').trim() || isSubmitting}
             className="px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl hover:from-green-600 hover:to-green-700 transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isSubmitting ? (

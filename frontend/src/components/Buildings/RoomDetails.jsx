@@ -30,6 +30,15 @@ const RoomDetails = ({
           >
             {selectedRoom.status.replace('_', ' ').toUpperCase()}
           </div>
+          {onNewRequest && (
+            <button
+              onClick={onNewRequest}
+              className="flex items-center gap-1 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl text-sm font-medium hover:from-blue-700 hover:to-indigo-700 transition-all shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              New Request
+            </button>
+          )}
         </div>
       </div>
 

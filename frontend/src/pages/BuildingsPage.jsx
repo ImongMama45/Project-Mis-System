@@ -33,7 +33,7 @@ const BuildingsPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingRequests, setIsLoadingRequests] = useState(false);
   const [showRequestModal, setShowRequestModal] = useState(false);
-  const [newRequest, setNewRequest] = useState({ description: '' });
+  const [newRequest, setNewRequest] = useState({ title: '', description: '', priority: 'medium' });
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [showGrid, setShowGrid] = useState(true);
@@ -152,13 +152,13 @@ const BuildingsPage = () => {
           // Room exists in backend - get its maintenance requests
           const roomRequests = floorRequests.filter(req => 
             req.room?.id === apiRoom.id && 
-            req.status !== 'approved'
+            req.status !== 'rejected'
           );
           
           // Calculate status based on requests
           let status = 'no_request';
           if (roomRequests.length > 0) {
-            const hasPending = roomRequests.some(r => r.status === 'pending');
+            const hasPending = roomRequests.some(r => r.status === 'pending' || r.status === 'approved');
             const hasInProgress = roomRequests.some(r => r.status === 'in_progress');
             const allCompleted = roomRequests.every(r => r.status === 'completed');
             
@@ -207,8 +207,8 @@ const BuildingsPage = () => {
         ? response.data 
         : response.data.results || [];
 
-      // Filter out approved requests
-      const requestsData = allRequestsData.filter(req => req.status !== 'approved');
+      // Exclude rejected requests from active room history
+      const requestsData = allRequestsData.filter(req => req.status !== 'rejected');
 
       setRequests(requestsData);
     } catch (error) {
@@ -253,13 +253,20 @@ const BuildingsPage = () => {
     setError(null);
     
     try {
-      const username = localStorage.getItem('username') || 'Anonymous';
+      const userData = JSON.parse(localStorage.getItem('user') || '{}');
+      const username = (userData.first_name && userData.last_name)
+        ? `${userData.first_name} ${userData.last_name}`.trim()
+        : (userData.username || localStorage.getItem('username') || 'Anonymous');
       
+      const combinedDescription = newRequest.title?.trim()
+        ? `${newRequest.title.trim()}: ${newRequest.description.trim()}`
+        : newRequest.description.trim();
+
       const requestData = {
         room_id: selectedRoom.id,
         building_id: currentBuildingObj?.id,
         floor_id: currentFloorObj?.id,
-        description: newRequest.description.trim(),
+        description: combinedDescription,
         requester_name: username,
         role: 'staff'
       };
@@ -267,7 +274,7 @@ const BuildingsPage = () => {
       await requestsAPI.create(requestData);
       
       // Reset form and close modal
-      setNewRequest({ description: '' });
+      setNewRequest({ title: '', description: '', priority: 'medium' });
       setShowRequestModal(false);
       
       // Refresh data

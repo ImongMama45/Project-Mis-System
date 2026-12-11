@@ -2,12 +2,40 @@ import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
 
+// No default Content-Type: axios picks application/json for objects and multipart for FormData.
+// Forcing application/json made axios serialize FormData uploads (photos) to JSON.
 const api = axios.create({
   baseURL: `${API_BASE_URL}/api`,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
+
+const clearSessionAndRedirect = () => {
+  localStorage.removeItem('access_token');
+  localStorage.removeItem('refresh_token');
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  if (window.location.pathname !== '/auth') {
+    window.location.href = '/auth';
+  }
+};
+
+// Share one refresh call between requests that fail with 401 at the same time
+let refreshPromise = null;
+const refreshAccessToken = () => {
+  if (!refreshPromise) {
+    const refresh = localStorage.getItem('refresh_token');
+    refreshPromise = (refresh
+      ? axios.post(`${API_BASE_URL}/api/accounts/refresh/`, { refresh })
+          .then((res) => {
+            localStorage.setItem('access_token', res.data.access);
+            return res.data.access;
+          })
+      : Promise.reject(new Error('No refresh token'))
+    ).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+};
 
 // Add token to requests
 api.interceptors.request.use(
@@ -27,23 +55,16 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {
-        const refreshToken = localStorage.getItem('refresh_token');
-        const response = await axios.post(`${API_BASE_URL}/api/accounts/refresh/`, {
-          refresh: refreshToken,
-        });
-
-        localStorage.setItem('access_token', response.data.access);
-        api.defaults.headers.Authorization = `Bearer ${response.data.access}`;
-        
+        const newAccess = await refreshAccessToken();
+        originalRequest.headers = originalRequest.headers || {};
+        originalRequest.headers.Authorization = `Bearer ${newAccess}`;
         return api(originalRequest);
       } catch (refreshError) {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-        window.location.href = '/login';
+        clearSessionAndRedirect();
         return Promise.reject(refreshError);
       }
     }

@@ -20,7 +20,7 @@ function Header({ showSearch = false }) {
   };
 
   const handleLogin = () => {
-    navigate('/login');
+    navigate('/auth');
     setShowProfileMenu(false);
   };
 
@@ -39,8 +39,9 @@ function Header({ showSearch = false }) {
     setShowProfileMenu(false);
   };
 
-  const isAdmin = user?.role === 'admin';
-  const isStaff = user?.role === 'staff';
+  const role = user?.role?.toLowerCase().trim() || 'user';
+  const isAdmin = role === 'admin' || role === 'administrator';
+  const isStaff = role === 'staff' || role === 'maintenance staff' || role.includes('staff');
 
   return (
     <>
@@ -91,7 +92,7 @@ function Header({ showSearch = false }) {
                           )}
 
                           {/* Account Settings */}
-                          {isStaff ? (
+                          {(isStaff || isAdmin) ? (
                             <button
                               onClick={handleAccount}
                               className="w-full text-left px-4 py-2 hover:bg-gray-50 transition-colors text-gray-700 flex items-center gap-2"

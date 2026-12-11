@@ -75,18 +75,8 @@ const StaffersPage = ({ onNavigate }) => {
   const handleDelete = async (id) => {
     if (window.confirm('Are you sure you want to remove this staffer?')) {
       try {
-        const response = await fetch(`/api/accounts/staffprofile/${id}/`, {
-          method: 'DELETE',
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          }
-        });
-        
-        if (response.ok) {
-          fetchStaffers();
-        } else {
-          alert('Failed to delete staffer');
-        }
+        await api.delete(`accounts/staff-management/${id}/`);
+        fetchStaffers();
       } catch (error) {
         console.error('Error deleting staffer:', error);
         alert('Failed to delete staffer');
@@ -97,32 +87,19 @@ const StaffersPage = ({ onNavigate }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const url = editingStaffer
-        ? `/api/accounts/staffprofile/${editingStaffer.id}/`
-        : '/api/accounts/staffprofile/';
-
-      const method = editingStaffer ? 'PUT' : 'POST';
-
-      const response = await fetch(url, {
-        method: method,
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
-      });
-
-      if (response.ok) {
-        fetchStaffers();
-        setShowModal(false);
-        resetForm();
+      if (editingStaffer) {
+        await api.put(`accounts/staff-management/${editingStaffer.id}/`, formData);
       } else {
-        const errorData = await response.json();
-        alert(`Error: ${JSON.stringify(errorData)}`);
+        await api.post('accounts/staff-management/', formData);
       }
+
+      fetchStaffers();
+      setShowModal(false);
+      resetForm();
     } catch (error) {
       console.error('Error saving staffer:', error);
-      alert('Failed to save staffer');
+      const errorData = error.response?.data || error.message;
+      alert(`Error: ${typeof errorData === 'object' ? JSON.stringify(errorData) : errorData}`);
     }
   };
 

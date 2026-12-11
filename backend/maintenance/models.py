@@ -5,24 +5,28 @@ from buildings.models import Building, Floor, Room
 
 class MaintenanceRequest(models.Model):
     ROLE_CHOICES = [
+        ("student", "Student"),
         ("instructor", "Instructor"),
         ("staff", "Staff"),
+        ("user", "User"),
     ]
 
-    # ✅ UPDATED: Added 'approved' and 'rejected' statuses
     STATUS_CHOICES = [
         ("pending", "Pending"),
-        ("approved", "Approved"),           # ← NEW
-        ("rejected", "Rejected"),           # ← NEW
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
         ("in_progress", "In Progress"),
         ("completed", "Completed"),
     ]
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
-    rejection_reason = models.TextField(null=True, blank=True)
 
     # Request info
-    requester_name = models.CharField(max_length=100)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    requester_name = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        help_text="Name of the person requesting maintenance"
+    )
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="staff")
     section = models.CharField(max_length=50, blank=True, null=True)
     student_id = models.CharField(max_length=50, blank=True, null=True)
 
@@ -36,6 +40,7 @@ class MaintenanceRequest(models.Model):
 
     # Status & timestamps
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    rejection_reason = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -64,33 +69,20 @@ class MaintenanceRequest(models.Model):
         upload_to="completed_photos/", null=True, blank=True
     )
 
-    requester_name = models.CharField(
-        max_length=255,
-        blank=True,
-        null=True,
-        help_text="Name of the person requesting maintenance"
-    )
-    
-    # ✅ NEW: Optional rejection reason
-    rejection_reason = models.TextField(null=True, blank=True)
+    class Meta:
+        ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.description[:30]}... ({self.status})"
+        return f"Request #{self.id} - {self.description[:50]} ({self.status})"
 
-class Meta:
-    ordering = ['-created_at']
-
-def __str__(self):
-    return f"Request #{self.id} - {self.description[:50]}"
-
-def get_status_display(self):
-    """Return human-readable status"""
-    status_map = {
-        'pending': 'Pending',
-        'for_approval': 'For Approval',
-        'approved': 'Approved',
-        'in_progress': 'In Progress',
-        'completed': 'Completed',
-        'rejected': 'Rejected',
-    }
-    return status_map.get(self.status, self.status.title())
+    def get_status_display(self):
+        """Return human-readable status"""
+        status_map = {
+            'pending': 'Pending',
+            'for_approval': 'For Approval',
+            'approved': 'Approved',
+            'in_progress': 'In Progress',
+            'completed': 'Completed',
+            'rejected': 'Rejected',
+        }
+        return status_map.get(self.status, self.status.title())

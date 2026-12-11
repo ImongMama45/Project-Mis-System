@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from accounts.models import User
+from accounts.permissions import IsStaffOrAdminRole, is_staff_or_admin
 
 from .models import MaintenanceRequest
 from .serializers import (
@@ -19,18 +20,35 @@ class CreateRequestView(generics.CreateAPIView):
     serializer_class = MaintenanceRequestSerializer
     
     def perform_create(self, serializer):
-        # Log the incoming data for debugging
-        print("Creating maintenance request with data:", self.request.data)
-        serializer.save()
+        user = self.request.user if self.request.user and self.request.user.is_authenticated else None
+        extra = {"created_by": user}
+        if user and not is_staff_or_admin(user):
+            profile_role = (getattr(getattr(user, "staffprofile", None), "role", "") or "").lower()
+            if "instructor" not in profile_role and "faculty" not in profile_role:
+                extra["role"] = "student"
+        serializer.save(**extra)
 
 
-# Staff + admin can see all
+# Staff + admin can see all; regular users only see their own (unless filtering a blueprint room)
 class ListRequestsView(generics.ListAPIView):
     serializer_class = MaintenanceRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None  # frontend expects the full list (counts/analytics were capped at PAGE_SIZE)
 
     def get_queryset(self):
+        from django.db.models import Q
         queryset = MaintenanceRequest.objects.all().order_by("-created_at")
+        user = self.request.user
+        room_id = self.request.query_params.get('room', None)
+        building_id = self.request.query_params.get('building', None)
+        floor_id = self.request.query_params.get('floor', None)
+
+        if not is_staff_or_admin(user) and not (room_id or building_id or floor_id):
+            full_name = f"{user.first_name} {user.last_name}".strip()
+            own_q = Q(created_by=user) | Q(requester_name__iexact=user.username)
+            if full_name:
+                own_q |= Q(requester_name__iexact=full_name)
+            queryset = queryset.filter(own_q)
         
         # ✅ Filter by room if provided
         room_id = self.request.query_params.get('room', None)
@@ -56,34 +74,30 @@ class ListUserRequestsView(generics.ListAPIView):
     
     def get_queryset(self):
         user = self.request.user
-        
-        # Try to get role from staff_profile or check if superuser
-        try:
-            # Check if user is superuser (admin)
-            if user.is_superuser or user.is_staff:
-                return MaintenanceRequest.objects.all().order_by("-created_at")
-            
-            # Check if user has staff_profile
-            if hasattr(user, 'staff_profile'):
-                role = user.staff_profile.role.lower()
-                # Staff and maintenance staff see all requests
-                if 'staff' in role or role == 'admin' or role == 'administrator':
-                    return MaintenanceRequest.objects.all().order_by("-created_at")
-        except AttributeError:
-            pass  # User doesn't have staff_profile, treat as regular user
-        
+        if is_staff_or_admin(user):
+            return MaintenanceRequest.objects.all().order_by("-created_at")
         # Regular users see only their own requests
-        return MaintenanceRequest.objects.filter(
-            requester_name__iexact=user.username
-        ).order_by("-created_at")
+        return MaintenanceRequest.objects.filter(created_by=user).order_by("-created_at")
 
 
-# ✅ NEW: Approve/Reject endpoint
+# ✅ NEW: Approve/Reject and Detail endpoint
 class ApproveRejectRequestView(APIView):
-    """Admin can approve or reject maintenance requests"""
+    """Get request detail or Admin/Staff can approve, reject, or update maintenance requests"""
     permission_classes = [permissions.IsAuthenticated]
 
+    def get(self, request, pk):
+        try:
+            maintenance = MaintenanceRequest.objects.select_related(
+                'building', 'floor', 'room', 'assigned_to', 'created_by'
+            ).get(id=pk)
+        except MaintenanceRequest.DoesNotExist:
+            return Response({"error": "Request not found"}, status=404)
+        serializer = MaintenanceRequestSerializer(maintenance)
+        return Response(serializer.data)
+
     def patch(self, request, pk):
+        if not is_staff_or_admin(request.user):
+            return Response({"error": "Only staff or admins can update requests"}, status=403)
         try:
             maintenance = MaintenanceRequest.objects.get(id=pk)
         except MaintenanceRequest.DoesNotExist:
@@ -148,7 +162,7 @@ class AnalyticsView(APIView):
 
 # Staff claims a request
 class ClaimRequestView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsStaffOrAdminRole]
 
     def post(self, request, pk):
         try:
@@ -168,7 +182,7 @@ class ClaimRequestView(APIView):
 
 # Staff completes the task
 class CompleteRequestView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsStaffOrAdminRole]
 
     def post(self, request, pk):
         try:
@@ -198,18 +212,26 @@ class CompleteRequestView(APIView):
 # ✅ FIXED: Update status endpoint
 class UpdateStatusView(APIView):
     """Update maintenance request status and details"""
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsStaffOrAdminRole]
     
     def post(self, request, pk):
         try:
             maintenance_request = MaintenanceRequest.objects.get(id=pk)
         except MaintenanceRequest.DoesNotExist:
             return Response({"error": "Request not found"}, status=404)
+
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+        if 'notes' in data and 'completion_notes' not in data:
+            data['completion_notes'] = data['notes']
+        if 'image' in data and 'completion_photo' not in data:
+            data['completion_photo'] = data['image']
+        if 'rejection_reason' in data:
+            maintenance_request.rejection_reason = data['rejection_reason']
         
         # Use the serializer to validate and save
         serializer = CompleteRequestSerializer(
             maintenance_request, 
-            data=request.data, 
+            data=data, 
             partial=True
         )
         

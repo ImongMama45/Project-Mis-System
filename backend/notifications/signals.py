@@ -1,9 +1,17 @@
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.contrib.auth.models import User
+from django.db.models import Q
+from django.utils.dateparse import parse_date
 from .models import Notification
 from calendar_system.models import MaintenanceSchedule
 from maintenance.models import MaintenanceRequest
+
+
+def get_admin_users():
+    return User.objects.filter(
+        Q(is_staff=True) | Q(is_superuser=True) | Q(staffprofile__role__iexact="admin") | Q(staffprofile__role__iexact="administrator")
+    ).distinct()
 
 
 # =============================================================================
@@ -13,15 +21,14 @@ from maintenance.models import MaintenanceRequest
 def notify_new_request(sender, instance, created, **kwargs):
     """Notify all admins when a new maintenance request is created"""
     if created:
-        # Get all admin users (users with is_staff=True or is_superuser=True)
-        admin_users = User.objects.filter(is_staff=True) | User.objects.filter(is_superuser=True)
-        admin_users = admin_users.distinct()
+        admin_users = get_admin_users()
+        requester_label = instance.requester_name or (instance.created_by.username if instance.created_by else "Unknown")
         
         # Create notification for each admin
         for admin in admin_users:
             Notification.objects.create(
                 user=admin,
-                message=f"New maintenance request #{instance.id} created by {instance.requester_name or instance.created_by.username if instance.created_by else 'Unknown'}.",
+                message=f"New maintenance request #{instance.id} created by {requester_label}.",
                 maintenance_request=instance,
             )
 
@@ -57,8 +64,7 @@ def notify_staff_acceptance(sender, instance, created, **kwargs):
     # Check if assigned_to changed from None to a staff member (staff accepted/claimed)
     if old_assigned_to is None and instance.assigned_to is not None:
         # Get all admin users
-        admin_users = User.objects.filter(is_staff=True) | User.objects.filter(is_superuser=True)
-        admin_users = admin_users.distinct()
+        admin_users = get_admin_users()
         
         staff_name = instance.assigned_to.get_full_name() or instance.assigned_to.username
         
@@ -91,8 +97,7 @@ def notify_staff_acceptance(sender, instance, created, **kwargs):
             )
         
         # Notify admins of status changes
-        admin_users = User.objects.filter(is_staff=True) | User.objects.filter(is_superuser=True)
-        admin_users = admin_users.distinct()
+        admin_users = get_admin_users()
         
         for admin in admin_users:
             # Don't send duplicate notification if admin is the assigned staff or requester
@@ -113,11 +118,16 @@ def notify_schedule(sender, instance, created, **kwargs):
     req = instance.request
     staff = instance.assigned_staff
 
+    schedule_date = instance.schedule_date
+    if isinstance(schedule_date, str):
+        schedule_date = parse_date(schedule_date[:10]) or schedule_date
+    date_label = schedule_date.strftime('%B %d, %Y') if hasattr(schedule_date, 'strftime') else str(schedule_date)
+
     # Notify requester (the person who created the request)
     if req.created_by:
         Notification.objects.create(
             user=req.created_by,
-            message=f"Your maintenance request #{req.id} has been scheduled for {instance.schedule_date.strftime('%B %d, %Y')}.",
+            message=f"Your maintenance request #{req.id} has been scheduled for {date_label}.",
             maintenance_request=req,
         )
 
@@ -125,13 +135,13 @@ def notify_schedule(sender, instance, created, **kwargs):
     if staff and hasattr(staff, 'user') and staff.user:
         Notification.objects.create(
             user=staff.user,
-            message=f"You have been assigned a maintenance task (Request #{req.id}) scheduled for {instance.schedule_date.strftime('%B %d, %Y')}.",
+            message=f"You have been assigned a maintenance task (Request #{req.id}) scheduled for {date_label}.",
             maintenance_request=req,
         )
     elif staff and isinstance(staff, User):
         # In case assigned_staff is directly a User object
         Notification.objects.create(
             user=staff,
-            message=f"You have been assigned a maintenance task (Request #{req.id}) scheduled for {instance.schedule_date.strftime('%B %d, %Y')}.",
+            message=f"You have been assigned a maintenance task (Request #{req.id}) scheduled for {date_label}.",
             maintenance_request=req,
         )

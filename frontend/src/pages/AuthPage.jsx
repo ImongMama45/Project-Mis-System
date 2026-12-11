@@ -409,7 +409,7 @@ function AuthPage() {
       </div>
 
       {/* Add Tailwind animations to your index.css or globals.css */}
-      <style jsx>{`
+      <style>{`
         @keyframes slide-up {
           from {
             opacity: 0;

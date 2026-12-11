@@ -8,7 +8,8 @@ from .views import (
     debug_user,
     get_all_staff,
     StaffProfileViewSet,
-    CurrentUserStaffProfileView
+    CurrentUserStaffProfileView,
+    change_password,
 )
 from rest_framework.permissions import AllowAny
 
@@ -31,6 +32,7 @@ urlpatterns = [
     # Current user profile endpoints
     path("profile/", get_user_profile, name="user-profile"),  # Detailed profile with nested data
     path('staffprofile/', CurrentUserStaffProfileView.as_view(), name='current-user-profile'),  # Simple profile
+    path('change-password/', change_password, name='change-password'),
     
     # Staff management (admin only)
     path('staff/all/', get_all_staff, name='all-staff'),  # List all staff for dropdown

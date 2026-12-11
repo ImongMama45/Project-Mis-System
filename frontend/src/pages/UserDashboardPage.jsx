@@ -37,9 +37,12 @@ function UserDashboard() {
       const requesterName = userData.first_name && userData.last_name
         ? `${userData.first_name} ${userData.last_name}`.toLowerCase().trim()
         : userData.username?.toLowerCase() || '';
+      const currentUserId = userData.id;
 
       const userRequests = allRequests.filter(
-        req => req.requester_name?.toLowerCase() === requesterName
+        req => (currentUserId && req.created_by === currentUserId) ||
+               req.requester_name?.toLowerCase().trim() === requesterName ||
+               req.requester_name?.toLowerCase().trim() === userData.username?.toLowerCase()
       );
 
       const pendingCount = userRequests.filter(r => r.status === 'pending').length;

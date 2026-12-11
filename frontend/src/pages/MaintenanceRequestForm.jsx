@@ -18,7 +18,7 @@ function MaintenanceRequestForm({ onSuccess }) {
     building: '',
     floor: '',
     room: '',
-    role: 'staff', // Auto-detected from profile, default to staff
+    role: 'student', // Auto-detected from profile, default to student
     issue_photo: null,
   });
   const [previewImage, setPreviewImage] = useState(null);
@@ -46,15 +46,15 @@ function MaintenanceRequestForm({ onSuccess }) {
         ? `${profile.first_name} ${profile.last_name}`.trim() 
         : profile.username || '';
       
-      // Auto-determine role from profile (only staff/instructor can make requests)
-      let userRole = 'staff'; // default
-      if (profile.staff_profile?.role) {
-        const staffRole = profile.staff_profile.role.toLowerCase();
-        if (staffRole.includes('instructor') || staffRole.includes('teacher')) {
-          userRole = 'instructor';
-        } else if (staffRole.includes('staff') || staffRole.includes('admin')) {
-          userRole = 'staff';
-        }
+      // Auto-determine role from profile (students/regular users map to 'student')
+      let userRole = 'student';
+      const rawRole = (profile.staff_profile?.role || profile.role || '').toLowerCase();
+      if (rawRole.includes('instructor') || rawRole.includes('teacher') || rawRole.includes('faculty')) {
+        userRole = 'instructor';
+      } else if (rawRole.includes('staff') || rawRole.includes('admin')) {
+        userRole = 'staff';
+      } else if (rawRole === 'user' || rawRole === 'student') {
+        userRole = 'student';
       }
       
       setFormData(prev => ({
@@ -67,7 +67,7 @@ function MaintenanceRequestForm({ onSuccess }) {
       // If profile fetch fails, try to get basic user info from token
       const username = localStorage.getItem('username');
       if (username) {
-        setFormData(prev => ({ ...prev, requester_name: username, role: 'staff' }));
+        setFormData(prev => ({ ...prev, requester_name: username, role: 'student' }));
       }
     } finally {
       setLoadingProfile(false);

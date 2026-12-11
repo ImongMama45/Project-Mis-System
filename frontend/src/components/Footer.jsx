@@ -61,10 +61,10 @@ function Footer() {
 
     // Regular user
     return [
-      { name: 'Home', path: '', icon: Building2 },
-      { name: 'Submit Request', path: '', icon: FileText },
-      { name: 'Track Requests', path: '', icon: Clock },
-      { name: 'Buildings', path: '', icon: Building2 },
+      { name: 'Home', path: '/public-home', icon: Building2 },
+      { name: 'Submit Request', path: '/submit-request', icon: FileText },
+      { name: 'Track Requests', path: '/track-requests', icon: Clock },
+      { name: 'Buildings', path: '/maintenance/buildings', icon: Building2 },
     ];
   };
 
@@ -72,10 +72,10 @@ function Footer() {
 
   // Resources links
   const resourceLinks = [
-    { name: 'Buildings', path: '', icon: Building2, requireAuth: false },
-    { name: 'Staff Portal', path: '', icon: Users, requireAuth: true },
-    { name: 'Calendar', path: isStaff || isAdmin ? '' : '/calendar', icon: Calendar, requireAuth: true },
-    { name: 'Analytics', path: '', icon: BarChart3, requireAuth: true, adminOnly: true },
+    { name: 'Buildings', path: '/maintenance/buildings', icon: Building2, requireAuth: true },
+    { name: 'Staff Portal', path: '/dashboard', icon: Users, requireAuth: true },
+    { name: 'Calendar', path: isAdmin ? '/maintenance/calendar-admin' : '/calendar', icon: Calendar, requireAuth: true },
+    { name: 'Analytics', path: '/analytics', icon: BarChart3, requireAuth: true, adminOnly: true },
   ];
 
   const filteredResources = resourceLinks.filter(link => {

@@ -73,7 +73,7 @@ function Register() {
 
     if (result.success) {
       alert('✅ Registration successful! Please login.');
-      navigate('/login');
+      navigate('/auth');
     } else {
       setError(result.error || 'Registration failed. Please try again.');
     }
@@ -393,7 +393,7 @@ function Register() {
             <div className="mt-6 text-center">
               <p className="text-gray-600">
                 Already have an account?{' '}
-                <Link to="/login" className="text-blue-600 hover:text-blue-700 font-semibold hover:underline">
+                <Link to="/auth" className="text-blue-600 hover:text-blue-700 font-semibold hover:underline">
                   Sign in here
                 </Link>
               </p>
